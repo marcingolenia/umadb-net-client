@@ -47,7 +47,7 @@ type UmaClient(connection: UmaConnectionResult) =
         let queryProto = Query.toProto query
         let request: ReadRequest =
             { Query = Option.defaultValue Nullable.query queryProto
-              Start = toNullableUInt64 options.FromPosition
+              After = toNullableAfter options.After
               Backwards = options.Backwards
               Limit = toNullableUInt32 options.Limit
               BatchSize = toNullableUInt32 options.BatchSize }
@@ -57,7 +57,7 @@ type UmaClient(connection: UmaConnectionResult) =
         let queryProto = Query.toProto query
         let request: SubscribeRequest =
             { Query = Option.defaultValue Nullable.query queryProto
-              After = toNullableUInt64 options.FromPosition
+              After = toNullableAfter options.After
               BatchSize = toNullableUInt32 options.BatchSize }
         service.Subscribe(request, CallContext.op_Implicit ct)
 

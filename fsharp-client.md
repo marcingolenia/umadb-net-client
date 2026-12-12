@@ -20,7 +20,7 @@ The client is split into these modules under `UmaDb.Client`:
 |--------|----------|
 | **ClientBuilder** | Building a connection (host, port, TLS, API key) and creating a `UmaClient`. |
 | **Operations** | Reading, appending, and subscribing: `readList`, `readWithOptions`, `append`, `subscribeWithCallback`, etc. |
-| **Query** | Defining queries and read options: `QueryItem`, `Query`, `QueryOptions` and the `QueryOptions` pipeline (`fromPosition`, `limit`, `subscribe`, …). |
+| **Query** | Defining queries and read options: `QueryItem`, `Query`, `QueryOptions` and the `QueryOptions` pipeline (`after`, `limit`, `subscribe`, …). |
 | **Event** | Working with event shapes: `UmaEvent`, `SequencedUmaEvent`, `UmaTrackingInfo`. |
 | **Errors** | Handling failures: `UmaDbException` and derived types, `IntegrityError`. |
 
@@ -176,7 +176,7 @@ task {
 }
 ```
 
-For position/limit/backwards, use the same `readWithOptions` and pipe `QueryOptions.fromPosition`, `QueryOptions.limit`, `QueryOptions.backwards`, etc.
+For position/limit/backwards, use the same `readWithOptions` and pipe `QueryOptions.after`, `QueryOptions.limit`, `QueryOptions.backwards`, etc. `after` is exclusive: pass the last position you have seen; with `backwards` it returns events before that position. A negative value throws `ArgumentOutOfRangeException`.
 
 ### 4. Upstream tracking (exactly-once)
 
@@ -263,6 +263,7 @@ let! posResult2 = append client ct op
 | `readWithOptions client ct query options` | `TaskSeq<SequencedUmaEvent>`. Stream with full read options (position, limit, batch size, backwards, subscribe). |
 | `readHead client ct` | `Task<int64 option>`. Last position in the log, or `None` if empty. |
 | `readTrackingInfo client ct source` | `Task<int64 option>`. Last tracked position for the upstream source. |
+| `readServerInfo client ct` | `Task<UmaServerInfo>`: `Version` and `ProtocolVersion` of the server (0.8.1+). |
 | `appendOperation (events: UmaEvent list)` | Starts an append operation (no condition). Pipe to `failIfMatch` / `withAfter` / `track` then `append`. |
 | `failIfMatch query op` | Adds append condition: fail if any event matches the query. Use with `withAfter`. |
 | `withAfter (position: int64 option) op` | Sets `after` for the condition. Usually head from read; `None` omits (no events ignored). |
@@ -279,7 +280,7 @@ let! posResult2 = append client ct op
 ### Query (UmaDb.Client.Query)
 
 - **Query** — `QueryItem list`. Empty list = match all. Each item: `{ Types: string list; Tags: string list }` (types OR'd, tags AND'd per item; items OR'd).
-- **QueryOptions** — `FromPosition`, `Limit`, `BatchSize`, `Backwards`, `Subscribe`. Build with `QueryOptions.defaults` and pipe `QueryOptions.fromPosition`, `QueryOptions.limit`, `QueryOptions.batchSize`, `QueryOptions.backwards`, `QueryOptions.subscribe` as needed.
+- **QueryOptions** — `After`, `Limit`, `BatchSize`, `Backwards`, `Subscribe`. Build with `QueryOptions.defaults` and pipe `QueryOptions.after`, `QueryOptions.limit`, `QueryOptions.batchSize`, `QueryOptions.backwards`, `QueryOptions.subscribe` as needed.
 
 ### Operations (UmaDb.Client.Operations) — types
 

@@ -63,17 +63,27 @@ public class UmaQuery
 }
 
 /// <summary>
-/// Options for a read or subscribe operation: start position, limit, batch size, and direction.
+/// Options for a read or subscribe operation: position, limit, batch size, and direction.
 /// </summary>
 public class UmaQueryOptions
 {
-    /// <summary>Read only events at or after this sequence position (or at or before if <see cref="Backwards"/> is true).</summary>
-    public long? FromPosition { get; set; }
+    /// <summary>Read only events after this sequence position, exclusive (or before it if <see cref="Backwards"/> is true). Leave null to read from the beginning (or from the end if <see cref="Backwards"/> is true).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long? After
+    {
+        get;
+        set
+        {
+            if (value is { } position)
+                ArgumentOutOfRangeException.ThrowIfNegative(position, nameof(After));
+            field = value;
+        }
+    }
     /// <summary>Maximum number of events to return.</summary>
     public int? Limit { get; set; }
     /// <summary>Hint for how many events to return per batch when streaming.</summary>
     public int? BatchSize { get; set; }
-    /// <summary>If true, read from the end of the log (or from <see cref="FromPosition"/>) backwards.</summary>
+    /// <summary>If true, read from the end of the log (or from just before <see cref="After"/>) backwards.</summary>
     public bool Backwards { get; set; }
 }
 

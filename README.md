@@ -51,6 +51,25 @@ For DI registration, subscription workers, and full API details, see the [C# cli
 
 ---
 
+## Migrating from 0.7 to 0.8
+
+Requires an UmaDB **0.8.1+** server: older servers ignore the new `after` field and read from the beginning.
+
+The read option `FromPosition` (C#) / `QueryOptions.fromPosition` (F#) is replaced by `After` / `QueryOptions.after`. For reads, the old option was **inclusive**; the new one is **exclusive** in the direction of the read:
+
+| 0.7 read | 0.8 read |
+|---|---|
+| `FromPosition = n` | `After = n - 1` |
+| `FromPosition = n`, `Backwards = true` | `After = n + 1` |
+| `FromPosition = 0` | leave `After` unset |
+| `FromPosition = lastSeen + 1` | `After = lastSeen` |
+
+Subscriptions were already exclusive: rename the option and keep the value.
+
+A negative `after`, in reads, subscriptions and append conditions, now throws `ArgumentOutOfRangeException`.
+
+---
+
 ## Performance
 
 * **Trimming:** Compatible with .NET 10 trimming and AOT.

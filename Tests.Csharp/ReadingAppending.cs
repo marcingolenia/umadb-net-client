@@ -48,6 +48,14 @@ public class ReadingAppending
     }
 
     [Fact]
+    public async Task can_get_server_info()
+    {
+        using var umaClient = UmaClient.Connect(new UmaClientOptions().WithHost("localhost").WithPort(50051));
+        var info = await umaClient.GetServerInfoAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new UmaServerInfo("0.8.7", 2), info);
+    }
+
+    [Fact]
     public async Task append_returns_commit_position()
     {
         using var umaClient = UmaClient.Connect(new UmaClientOptions().WithHost("localhost").WithPort(50051));
@@ -84,6 +92,47 @@ public class ReadingAppending
         Assert.Equal(2, events.Count);
         Assert.Equal("C", events[0].Event.EventType);
         Assert.Equal("B", events[1].Event.EventType);
+    }
+
+    [Theory]
+    [InlineData(false, "C")]
+    [InlineData(true, "A")]
+    public async Task after_is_exclusive_in_the_direction_of_the_read(bool backwards, string expected)
+    {
+        using var umaClient = UmaClient.Connect(new UmaClientOptions().WithHost("localhost").WithPort(50051));
+        var tag = $"after-{Guid.NewGuid()}";
+        await umaClient.AppendAsync([
+            new UmaEvent("A", new ReadOnlyMemory<byte>([1]), [tag]),
+            new UmaEvent("B", new ReadOnlyMemory<byte>([2]), [tag]),
+            new UmaEvent("C", new ReadOnlyMemory<byte>([3]), [tag]),
+        ], ct: TestContext.Current.CancellationToken);
+        var query = UmaQuery.Where(tags: [tag]);
+        var (all, _) = await umaClient.ReadListAsync(query, TestContext.Current.CancellationToken);
+
+        var (events, _) = await umaClient.ReadListAsync(
+            query.WithOptions(o => { o.After = all[1].Position; o.Backwards = backwards; }),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal([expected], events.Select(e => e.Event.EventType));
+    }
+
+    [Fact]
+    public void negative_after_in_query_options_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => UmaQuery.All.WithOptions(o => o.After = -1));
+    }
+
+    [Fact]
+    public async Task negative_after_in_append_condition_is_rejected()
+    {
+        using var umaClient = UmaClient.Connect(new UmaClientOptions().WithHost("localhost").WithPort(50051));
+        var tag = $"neg-{Guid.NewGuid()}";
+        var evt = new UmaEvent("A", new ReadOnlyMemory<byte>([1]), [tag]);
+        var query = UmaQuery.Where(tags: [tag]);
+        await umaClient.AppendAsync([evt], ct: TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => umaClient.AppendAsync([evt], failIfMatch: query, after: -1, ct: TestContext.Current.CancellationToken).AsTask());
     }
 
     [Fact]

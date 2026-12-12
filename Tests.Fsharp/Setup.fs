@@ -25,7 +25,7 @@ type Setup() =
       // Exceptions from fire-and-forget tasks are otherwise swallowed silently.
       System.Threading.Tasks.TaskScheduler.UnobservedTaskException.Add(fun args ->
           logCrash $"[UNOBSERVED TASK EXCEPTION]{Environment.NewLine}{args.Exception}")
-      ContainerBuilder("ghcr.io/umadb-io/umadb:0.7.8")
+      ContainerBuilder("ghcr.io/umadb-io/umadb:0.8.7")
         .WithName("umadb-fsharp")
         .WithPortBinding(50002, 50051)
         .WithReuse(true)
@@ -35,7 +35,7 @@ type Setup() =
         .GetResult()
        
         
-      ContainerBuilder("ghcr.io/umadb-io/umadb:0.7.8")
+      ContainerBuilder("ghcr.io/umadb-io/umadb:0.8.7")
         .WithName("umadb-tls-secure-fsharp")
         .WithPortBinding(50003, 50051)
         .WithResourceMapping(new FileInfo("certs/server.pem"), "/etc/secrets/")

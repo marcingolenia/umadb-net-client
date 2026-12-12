@@ -44,10 +44,10 @@ type AppendCondition =
 [<ProtoContract; CLIMutable>]
 type ReadRequest =
     { [<ProtoMember(1)>] Query: Query
-      [<ProtoMember(2)>] Start: Nullable<uint64>
       [<ProtoMember(3)>] Backwards: bool
       [<ProtoMember(4)>] Limit: Nullable<uint32>
-      [<ProtoMember(6)>] BatchSize: Nullable<uint32> }
+      [<ProtoMember(6)>] BatchSize: Nullable<uint32>
+      [<ProtoMember(7)>] After: Nullable<uint64> }
 
 [<ProtoContract; CLIMutable>]
 type ReadResponse =
@@ -97,6 +97,15 @@ type TrackingRequest =
 type TrackingResponse =
     { [<ProtoMember(1)>] Position: Nullable<uint64> }
 
+[<ProtoContract; CLIMutable>]
+type ServerInfoRequest =
+    { [<ProtoMember(1)>] _unused: Nullable<int> }
+
+[<ProtoContract; CLIMutable>]
+type ServerInfoResponse =
+    { [<ProtoMember(1)>] Version: string
+      [<ProtoMember(2)>] ProtocolVersion: uint32 }
+
 [<ProtoContract>]
 type ErrorType =
     | IO = 0
@@ -106,6 +115,7 @@ type ErrorType =
     | Internal = 4
     | Authentication = 5
     | InvalidArgument = 6
+    | CancelledByServer = 7
 
 [<ProtoContract; CLIMutable>]
 type ErrorResponse =

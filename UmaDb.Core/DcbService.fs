@@ -21,3 +21,6 @@ type IDcbService =
 
     [<OperationContract>]
     abstract GetTrackingInfo : TrackingRequest * CallContext -> ValueTask<TrackingResponse>
+
+    [<OperationContract>]
+    abstract GetServerInfo : ServerInfoRequest * CallContext -> ValueTask<ServerInfoResponse>

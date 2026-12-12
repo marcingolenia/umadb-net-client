@@ -103,7 +103,7 @@ let ``When events are appended and failCondition fails then IntegrationError is 
         secondAppendResponse.IsError |> should be True
         match secondAppendResponse with
         | Ok _ -> failwith "Expected Error (IntegrityError.ErrorMessage)"
-        | Error (IntegrityError.ErrorMessage msg) -> msg |> should haveSubstring "condition failed: condition: "
+        | Error (IntegrityError.ErrorMessage msg) -> msg |> should haveSubstring "condition failed: "
     }
     
 [<Fact>]
@@ -144,6 +144,14 @@ let ``can get head position`` () =
     }
 
 [<Fact>]
+let ``can get server info`` () =
+    task {
+        use uma = connect "localhost" 50002 |> build
+        let! info = readServerInfo uma CancellationToken.None
+        info |> should equal { Version = "0.8.7"; ProtocolVersion = 2 }
+    }
+
+[<Fact>]
 let ``append returns commit position`` () =
     task {
         use uma = connect "localhost" 50002 |> build
@@ -177,6 +185,46 @@ let ``can read backwards`` () =
         eventsRead.Length |> should equal 2
         eventsRead[0].Event.EventType |> should equal "C"
         eventsRead[1].Event.EventType |> should equal "B"
+    }
+
+[<Theory>]
+[<InlineData(false, "C")>]
+[<InlineData(true, "A")>]
+let ``after is exclusive in the direction of the read`` (backwards: bool) (expected: string) =
+    task {
+        use uma = connect "localhost" 50002 |> build
+        let tag = $"after-{Guid.NewGuid()}"
+        let events =
+            [ for evtType in ["A"; "B"; "C"] ->
+                { EventType = evtType; Data = ReadOnlyMemory [|1uy|]; Tags = Some [tag]; Id = None; Metadata = None } ]
+        let! _ = appendOperation events |> append uma CancellationToken.None
+        let query = [{ Tags = [tag]; Types = [] }]
+        let! all, _ = readList uma query
+        let options = { (QueryOptions.defaults |> QueryOptions.after all[1].Position) with Backwards = backwards }
+        let! eventsRead =
+            readWithOptions uma CancellationToken.None query options
+            |> TaskSeq.toListAsync
+        eventsRead |> List.map _.Event.EventType |> should equal [expected]
+    }
+
+[<Fact>]
+let ``negative after is rejected when reading, subscribing and appending`` () =
+    task {
+        use uma = connect "localhost" 50002 |> build
+        let ct = CancellationToken.None
+        let tag = $"neg-{Guid.NewGuid()}"
+        let query = [{ Tags = [tag]; Types = [] }]
+        let evt = { EventType = "A"; Data = ReadOnlyMemory [|1uy|]; Tags = Some [tag]; Id = None; Metadata = None }
+        let options = QueryOptions.defaults |> QueryOptions.after -1L
+        let! _ = appendOperation [evt] |> append uma ct
+
+        let! _ = Assert.ThrowsAsync<ArgumentOutOfRangeException>(fun () ->
+            readWithOptions uma ct query options |> TaskSeq.toListAsync :> Task)
+        let! _ = Assert.ThrowsAsync<ArgumentOutOfRangeException>(fun () ->
+            subscribe uma ct query options |> TaskSeq.tryHead :> Task)
+        let! _ = Assert.ThrowsAsync<ArgumentOutOfRangeException>(fun () ->
+            appendOperation [evt] |> failIfMatch query |> withAfter (Some -1L) |> append uma ct :> Task)
+        ()
     }
 
 [<Fact>]

@@ -15,13 +15,13 @@ type Query = QueryItem list
 
 /// QueryOptions for reading events (DCB spec).
 type QueryOptions =
-    { FromPosition: int64 option
+    { After: int64 option
       Limit: int option
       BatchSize: int option
       Backwards: bool }
 
 let defaultQueryOptions =
-    { FromPosition = None
+    { After = None
       Limit = None
       BatchSize = None
       Backwards = false }
@@ -45,9 +45,11 @@ module QueryOptions =
     /// Default query options.
     let defaults: QueryOptions = defaultQueryOptions
 
-    /// Set the starting position.
-    let fromPosition (position: int64) (options: QueryOptions): QueryOptions =
-        { options with FromPosition = Some position }
+    /// Read only events after this position, exclusive (or before it when reading backwards).
+    /// Omit to read from the beginning (or from the end when reading backwards).
+    /// Must not be negative: the read or subscription then throws <c>ArgumentOutOfRangeException</c>.
+    let after (position: int64) (options: QueryOptions): QueryOptions =
+        { options with After = Some position }
 
     /// Set backwards reading.
     let backwards (options: QueryOptions): QueryOptions =

@@ -251,6 +251,7 @@ var pos2 = await client.AppendAsync([evt], failIfMatch: query, after: after);
 | `SubscribeWithCallback(query, onEvent, ct)` | Background subscription; invokes async `onEvent(evt, ct)` for each event (sequential); returns `IDisposable`. Handle exceptions in `onEvent`. |
 | `GetHeadAsync(ct)` | Last position or `null`. |
 | `GetTrackingInfoAsync(source, ct)` | Last tracked position for source, or `null`. |
+| `GetServerInfoAsync(ct)` | `UmaServerInfo(Version, ProtocolVersion)` of the server (0.8.1+). |
 
 ### UmaClientOptions
 
@@ -265,7 +266,7 @@ Fluent options for `Connect`. **WithHost**(`string`), **WithPort**(`int`), **Wit
   - `.WithOptions(o => { ... })` — returns **UmaQueryWithOptions** (query + read options) for `ReadAsync` / `ReadListAsync` / subscribe.
 - **UmaQueryWithOptions** — query plus options (position, limit, batch size, backwards, subscribe). Create via `UmaQuery.WithOptions(...)`.
 
-**When to use:** `FromPosition` / `Limit` for resuming or paging; `Subscribe` for live projections; `Backwards` to read from the end.
+**When to use:** `After` / `Limit` for resuming or paging (`After` is exclusive: pass the last position you have seen; with `Backwards` it returns events before that position; negative values throw `ArgumentOutOfRangeException`); `Subscribe` for live projections; `Backwards` to read from the end.
 
 ### Core types
 

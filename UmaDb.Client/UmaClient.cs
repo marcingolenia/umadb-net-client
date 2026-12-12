@@ -59,6 +59,21 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
         }
     }
 
+    /// <summary>Returns the server's release version and wire protocol version. Requires UmaDB 0.8.1 or newer.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    public async ValueTask<UmaServerInfo> GetServerInfoAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var response = await _service.GetServerInfo(new ServerInfoRequest { _unused = null }, ct);
+            return new UmaServerInfo(response.Version, (int)response.ProtocolVersion);
+        }
+        catch (RpcException ex)
+        {
+            throw UmaDbException.ToUmaDbException(ex);
+        }
+    }
+
     /// <summary>Reads all events matching the query and returns them plus the head position. Use for small result sets or when building a decision model.</summary>
     /// <param name="query">DCB Query to filter by types and tags.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -147,9 +162,9 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
 
     /// <summary>
     /// Subscribes to events matching the query and yields them as an async stream (existing and newly appended events). Uses the dedicated Subscribe RPC.
-    /// Only <see cref="UmaQueryOptions.FromPosition"/> (resume after a position) and <see cref="UmaQueryOptions.BatchSize"/> apply; other options are ignored.
+    /// Only <see cref="UmaQueryOptions.After"/> (resume after a position) and <see cref="UmaQueryOptions.BatchSize"/> apply; other options are ignored.
     /// </summary>
-    /// <param name="queryWithOptions">DCB Query and options (subscribe honours FromPosition and BatchSize).</param>
+    /// <param name="queryWithOptions">DCB Query and options (subscribe honours After and BatchSize).</param>
     /// <param name="ct">Cancellation token; when cancelled, the subscription stops.</param>
     /// <returns>Async sequence of <see cref="SequencedUmaEvent"/> (existing and newly appended events).</returns>
     public async IAsyncEnumerable<SequencedUmaEvent> SubscribeAsync(
@@ -159,7 +174,7 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
         var request = new SubscribeRequest
         {
             Query = queryWithOptions.Query.ToProto(),
-            After = (ulong?)queryWithOptions.Options.FromPosition,
+            After = (ulong?)queryWithOptions.Options.After,
             BatchSize = (uint?)queryWithOptions.Options.BatchSize,
         };
 
@@ -230,7 +245,7 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
         var request = new ReadRequest
         {
             Query = queryWithOptions.Query.ToProto(),
-            Start = (ulong?)queryWithOptions.Options.FromPosition,
+            After = (ulong?)queryWithOptions.Options.After,
             Backwards = queryWithOptions.Options.Backwards,
             Limit = (uint?)queryWithOptions.Options.Limit,
             BatchSize = (uint?)queryWithOptions.Options.BatchSize,
@@ -313,6 +328,7 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Response containing the commit position of the last appended event.</returns>
     /// <exception cref="UmaDbException.IntegrityException">Append condition failed or tracking position not strictly increasing.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="after"/> is negative.</exception>
     public async ValueTask<AppendResponse> AppendAsync(
         IEnumerable<UmaEvent> events,
         UmaQuery? failIfMatch = null,
@@ -320,6 +336,9 @@ public sealed class UmaClient(UmaConnection.UmaConnectionResult connection) : ID
         UmaTrackingInfo? trackingInfo = null,
         CancellationToken ct = default)
     {
+        if (after is { } position)
+            ArgumentOutOfRangeException.ThrowIfNegative(position, nameof(after));
+
         try
         {
             var eventsList = events is IReadOnlyCollection<UmaEvent> col

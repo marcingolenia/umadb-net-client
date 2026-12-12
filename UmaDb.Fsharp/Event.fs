@@ -23,6 +23,11 @@ type SequencedUmaEvent =
       Event: UmaEvent
       TrackingInfo: UmaTrackingInfo option }
 
+/// <summary>Information about the connected UmaDB server: release version (e.g. "0.8.7") and wire protocol version (1 = 0.7.x, 2 = 0.8.1+).</summary>
+type UmaServerInfo =
+    { Version: string
+      ProtocolVersion: int }
+
 module internal Conversion =
     let toUmaEvent (e: Event): UmaEvent =
         { EventType = e.EventType
@@ -96,6 +101,12 @@ let inline toNullableUInt64 (value: int64 option) =
     match value with
     | Some v -> Nullable(uint64 v)
     | None -> Nullable()
+
+
+/// Converts an `after` position. A negative value would wrap to a huge uint64, so it is rejected.
+let internal toNullableAfter (after: int64 option) =
+    after |> Option.iter (fun position -> ArgumentOutOfRangeException.ThrowIfNegative(position, "after"))
+    toNullableUInt64 after
 
 
 let inline toNullableUInt32 (value: int option) =

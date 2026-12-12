@@ -55,7 +55,7 @@ let readList (client: UmaClient) (query: QueryItem list): Task<SequencedUmaEvent
 let readHead (client: UmaClient) (ct: CancellationToken) =
     task {
         try
-            let! response = client.Service.Head({ _unused = Nullable() }, CallContext.op_Implicit ct)
+            let! response = client.Service.Head({ HeadRequest._unused = Nullable() }, CallContext.op_Implicit ct)
             return
                 if response.Position.HasValue then
                     Some(int64 (response.Position.GetValueOrDefault()))
@@ -79,6 +79,19 @@ let readTrackingInfo (client: UmaClient) (ct: CancellationToken) (source: string
                     Some(int64 (response.Position.GetValueOrDefault()))
                 else
                     None
+        with
+        | :? RpcException as ex -> return raise (UmaDbException.ToUmaDbException(ex))
+    }
+
+/// <summary>Returns the server's release version and wire protocol version. Requires UmaDB 0.8.1 or newer.</summary>
+/// <param name="client">The UmaDB client.</param>
+/// <param name="ct">Cancellation token.</param>
+/// <returns>Task of <c>UmaServerInfo</c>.</returns>
+let readServerInfo (client: UmaClient) (ct: CancellationToken): Task<UmaServerInfo> =
+    task {
+        try
+            let! response = client.Service.GetServerInfo({ ServerInfoRequest._unused = Nullable() }, CallContext.op_Implicit ct)
+            return { Version = response.Version; ProtocolVersion = int response.ProtocolVersion }
         with
         | :? RpcException as ex -> return raise (UmaDbException.ToUmaDbException(ex))
     }
@@ -108,7 +121,7 @@ let failIfMatch (query: Query) (op: AppendOperation): AppendOperation =
     { op with FailIfMatch = Some query }
 
 /// <summary>Sets the <c>after</c> Sequence Position for the Append Condition (DCB after). Events before this position are ignored when checking failIfEventsMatch.</summary>
-/// <param name="position">Usually the head from <c>readList</c> or <c>readHead</c>. <c>None</c> omits the field (no events ignored; append fails if any event matches).</param>
+/// <param name="position">Usually the head from <c>readList</c> or <c>readHead</c>. <c>None</c> omits the field (no events ignored; append fails if any event matches). Must not be negative: <c>append</c> then throws <c>ArgumentOutOfRangeException</c>.</param>
 /// <param name="op">The append operation to update.</param>
 /// <returns>Updated operation.</returns>
 let withAfter (position: int64 option) (op: AppendOperation): AppendOperation =
@@ -135,7 +148,7 @@ let append (client: UmaClient) (ct: CancellationToken) (op: AppendOperation) : T
             | None when Option.isNone op.After -> Nullable.appendCondition
             | q ->
                 { FailIfEventsMatch = Option.defaultValue Nullable.query q
-                  After = toNullableUInt64 op.After }
+                  After = toNullableAfter op.After }
 
         let trackingInfo =
             match op.TrackingInfo with
@@ -165,7 +178,7 @@ let append (client: UmaClient) (ct: CancellationToken) (op: AppendOperation) : T
 /// <param name="client">The UmaDB client.</param>
 /// <param name="ct">When cancelled, the subscription stops.</param>
 /// <param name="query">DCB Query to filter by types and tags.</param>
-/// <param name="options">Subscription options. Only <c>FromPosition</c> (resume after a position) and <c>BatchSize</c> apply; use <c>QueryOptions.defaults</c> to stream from the beginning.</param>
+/// <param name="options">Subscription options. Only <c>After</c> (resume after a position) and <c>BatchSize</c> apply; use <c>QueryOptions.defaults</c> to stream from the beginning.</param>
 /// <returns>TaskSeq of <c>SequencedUmaEvent</c> that stays open for new events (batch boundaries are internal).</returns>
 let subscribe (client: UmaClient)
               (ct: CancellationToken)
